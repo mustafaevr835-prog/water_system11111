@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: water
+      POSTGRES_USER: water
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - water-net
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - water-net
+
+  notify-service:
+    build: ./notify-service
+    image: ${DOCKERHUB_USER}/water-notify:1.0
+    networks:
+      - water-net
+
+  clients-service:
+    build: ./clients-service
+    image: ${DOCKERHUB_USER}/water-clients:1.0
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      - db
+    networks:
+      - water-net
+
+  water-requests-service:
+    build: ./water-requests-service
+    image: ${DOCKERHUB_USER}/water-requests:1.0
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      - db
+      - redis
+      - clients-service
+      - notify-service
+    networks:
+      - water-net
+
+  gateway:
+    build: ./gateway
+    image: ${DOCKERHUB_USER}/water-gateway:1.0
+    ports:
+      - "8080:8080"
+    depends_on:
+      - clients-service
+      - water-requests-service
+      - notify-service
+    networks:
+      - water-net
+
+volumes:
+  pgdata:
+
+networks:
+  water-net:
